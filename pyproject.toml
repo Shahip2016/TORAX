@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "torax"
+version = "1.0.0"
+description = "TORAX: A Fast and Differentiable Tokamak Transport Simulator in JAX"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+authors = [
+    {name = "The TORAX Authors"},
+]
+keywords = ["tokamak", "plasma", "transport", "simulation", "jax", "fusion"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = [
+    "jax>=0.4.20",
+    "jaxlib>=0.4.20",
+    "numpy>=1.24",
+    "scipy>=1.11",
+    "chex>=0.1.8",
+    "flax>=0.7.0",
+    "pydantic>=2.0",
+    "xarray>=2023.1",
+    "matplotlib>=3.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-xdist",
+    "absl-py",
+]
+
+[project.urls]
+Homepage = "https://github.com/google-deepmind/torax"
+Documentation = "https://torax.readthedocs.io"
+Repository = "https://github.com/Shahip2016/TORAX"
+
+[tool.setuptools.packages.find]
+include = ["torax*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
