@@ -95,15 +95,21 @@ class QLKNNTransportModel(TransportModel):
         ne = core_profiles.ne.value
         rho = geometry.rho_cell
         R = geometry.Rmaj
+        Rmin = geometry.Rmin
+        B0_sq = geometry.B0**2
 
-        # Normalized gradients: R/L_T = -R * (1/T) * dT/dρ * (1/a)
+        # Cache reciprocal of Rmin to avoid repeated divisions
+        inv_Rmin = 1.0 / (Rmin + 1e-30)
+
+        # Normalized gradients: R/L = -R * (1/X) * dX/dρ * (1/a)
+        # Using a unified gradient computation where possible
         dTi_drho = jnp.gradient(Ti, rho)
         dTe_drho = jnp.gradient(Te, rho)
         dne_drho = jnp.gradient(ne, rho)
 
-        RLTi = -R * dTi_drho / (Ti * geometry.Rmin + 1e-30)
-        RLTe = -R * dTe_drho / (Te * geometry.Rmin + 1e-30)
-        RLne = -R * dne_drho / (ne * geometry.Rmin + 1e-30)
+        RLTi = -R * dTi_drho / (Ti * Rmin + 1e-30)
+        RLTe = -R * dTe_drho / (Te * Rmin + 1e-30)
+        RLne = -R * dne_drho / (ne * Rmin + 1e-30)
 
         # Safety factor q from poloidal flux
         psi = core_profiles.psi.value
@@ -121,7 +127,7 @@ class QLKNNTransportModel(TransportModel):
         p = ne * (Ti + Te) * constants.KEEV_TO_JOULES
         dp_drho = jnp.gradient(p, rho)
         alpha_mhd = -q**2 * R * dp_drho / (
-            geometry.B0**2 / (2.0 * constants.MU_0) * geometry.Rmin + 1e-30
+            B0_sq / (2.0 * constants.MU_0) * Rmin + 1e-30
         )
 
         # Temperature ratio
@@ -131,22 +137,19 @@ class QLKNNTransportModel(TransportModel):
         Zeff = core_profiles.Zeff
 
         # Electron beta: β_e = 2μ₀ ne Te / B²
-        Te_J = Te * constants.KEEV_TO_JOULES
-        beta_e = 2.0 * constants.MU_0 * ne * Te_J / (geometry.B0**2 + 1e-30)
+        beta_e = 2.0 * constants.MU_0 * ne * Te * constants.KEEV_TO_JOULES / (B0_sq + 1e-30)
 
         # Collisionality: ν* ∝ ne * R * q / (Te^2 * ε^(3/2))
         eps = geometry.inverse_aspect_ratio
         nu_star = (
-            0.012 * ne / 1e19 * R * q * core_profiles.Zeff
+            0.012 * ne / 1e19 * R * q * Zeff
             / ((Te + 1e-30)**2 * (eps + 1e-30)**1.5 + 1e-30)
         )
 
-        features = jnp.stack([
+        return jnp.stack([
             RLTi, RLTe, RLne, q, s_hat, alpha_mhd,
             Ti_Te, Zeff, beta_e, nu_star,
         ], axis=-1)
-
-        return features
 
     def _neural_network_inference(
         self, features: jax.Array,
