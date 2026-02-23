@@ -71,24 +71,27 @@ class QLKNNTransportModel(TransportModel):
     ) -> jax.Array:
         """Compute the normalized input features for QLKNN.
 
+        Calculates dimensionless physics parameters required for neural network
+        inference. Normalization follows the standard QuaLiKiz conventions.
+
         Standard QLKNN-10D inputs:
-            1. R/L_{Ti} — Normalized ion temp gradient
-            2. R/L_{Te} — Normalized electron temp gradient
-            3. R/L_{ne} — Normalized density gradient
-            4. q — Safety factor
-            5. s_hat — Magnetic shear
+            1. R/L_{Ti} — Normalized ion temperature gradient: -R/T_i * dT_i/dr
+            2. R/L_{Te} — Normalized electron temperature gradient: -R/T_e * dT_e/dr
+            3. R/L_{ne} — Normalized electron density gradient: -R/n_e * dn_e/dr
+            4. q — Safety factor: measures magnetic field twist
+            5. s_hat — Magnetic shear: (ρ/q) * dq/dρ, radial change in q
             6. α_MHD — Normalized pressure gradient (MHD alpha)
             7. T_i/T_e — Ion-to-electron temperature ratio
-            8. Z_eff — Effective charge
-            9. β_e — Local electron beta (normalized)
-            10. ν* — Collisionality
+            8. Z_eff — Effective charge: measures plasma purity
+            9. β_e — Local electron beta: ratio of kinetic to magnetic pressure
+            10. ν* — Trapped electron collisionality (dimensionless)
 
         Args:
-            core_profiles: Current plasma profiles.
-            geometry: Current geometry.
+            core_profiles: Current plasma profiles (temperatures, density, flux).
+            geometry: Current plasma geometry (coordinates, magnetic field).
 
         Returns:
-            Input features, shape (nr, 10).
+            Input features array, shape (nr, 10).
         """
         Ti = core_profiles.temp_ion.value
         Te = core_profiles.temp_el.value
