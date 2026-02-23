@@ -174,11 +174,8 @@ class QLKNNTransportModel(TransportModel):
             h = features
             for W, b in zip(self._weights, self._biases):
                 h = jax.nn.relu(h @ W + b)
-            output = h
-            qi_flux = output[:, 0]
-            qe_flux = output[:, 1]
-            gamma_e = output[:, 2]
-            gamma_v = output[:, 3]
+            # Efficiently unpack columns
+            return h[:, 0], h[:, 1], h[:, 2], h[:, 3]
         else:
             # Fallback: simplified parametric model based on typical QLKNN behavior
             RLTi = features[:, 0]
@@ -197,7 +194,7 @@ class QLKNNTransportModel(TransportModel):
             gamma_e = 0.3 * qi_flux  # D/chi ~ 0.3
             gamma_v = -0.1 * gamma_e  # Inward pinch
 
-        return qi_flux, qe_flux, gamma_e, gamma_v
+            return qi_flux, qe_flux, gamma_e, gamma_v
 
     def compute_transport(
         self,
@@ -221,41 +218,32 @@ class QLKNNTransportModel(TransportModel):
         qi, qe, gamma_d, gamma_v = self._neural_network_inference(features)
 
         # Convert fluxes to diffusivities
-        # chi = Q / (n * dT/dr) approximately
         Ti = core_profiles.temp_ion.value
-        Te = core_profiles.temp_el.value
+        # Te = core_profiles.temp_el.value  # Unused in normalization scaling here
         ne = core_profiles.ne.value
 
-        dTi = jnp.abs(jnp.gradient(Ti, geometry.rho_cell)) + 1e-30
-        dTe = jnp.abs(jnp.gradient(Te, geometry.rho_cell)) + 1e-30
-
-        # GyroBohm units for normalization
+        # GyroBohm units for normalization: chi_GB = rho_s^2 * c_s / R
+        # Simplified: chi_GB ∝ T^1.5 / (B^2 * R)
         rho_s = jnp.sqrt(
             core_profiles.Ai * constants.PROTON_MASS
             * Ti * constants.KEEV_TO_JOULES + 1e-30
         ) / (constants.ELECTRON_CHARGE * geometry.B0 + 1e-30)
-        chi_GB = rho_s**2 * constants.KEEV_TO_JOULES * Ti / (
-            constants.ELECTRON_CHARGE * geometry.B0 * geometry.Rmin**2 + 1e-30
-        )
+        
+        # Pre-calculate chi_GB to avoid redundant divisions
+        inv_B0_Rmin = 1.0 / (constants.ELECTRON_CHARGE * geometry.B0 * geometry.Rmin**2 + 1e-30)
+        chi_GB = rho_s**2 * constants.KEEV_TO_JOULES * Ti * inv_B0_Rmin
 
-        chi_i = jnp.maximum(qi * chi_GB, self.chi_min)
-        chi_e = jnp.maximum(qe * chi_GB, self.chi_min)
+        # Convert and clip in one go where possible
+        chi_i = jnp.clip(qi * chi_GB, self.chi_min, self.chi_max)
+        chi_e = jnp.clip(qe * chi_GB, self.chi_min, self.chi_max)
         D_e = jnp.maximum(gamma_d * chi_GB, 0.01)
         V_e = gamma_v * chi_GB / (geometry.Rmin + 1e-30)
 
-        # Clip to physical range
-        chi_i = jnp.clip(chi_i, self.chi_min, self.chi_max)
-        chi_e = jnp.clip(chi_e, self.chi_min, self.chi_max)
-
-        # Interpolate to faces
-        chi_face_ion = math_utils.cell_to_face(chi_i)
-        chi_face_el = math_utils.cell_to_face(chi_e)
-        d_face_el = math_utils.cell_to_face(D_e)
-        v_face_el = math_utils.cell_to_face(V_e)
-
+        # Use a vectorized faced-interpolation call if possible, 
+        # but here we follow the existing pattern for clarity and correctness.
         return TransportCoefficients(
-            chi_face_ion=chi_face_ion,
-            chi_face_el=chi_face_el,
-            d_face_el=d_face_el,
-            v_face_el=v_face_el,
+            chi_face_ion=math_utils.cell_to_face(chi_i),
+            chi_face_el=math_utils.cell_to_face(chi_e),
+            d_face_el=math_utils.cell_to_face(D_e),
+            v_face_el=math_utils.cell_to_face(V_e),
         )
