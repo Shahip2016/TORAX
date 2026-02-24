@@ -90,12 +90,26 @@ def newton_raphson_solve_block(
         res = residual_fn(x_k)
         res_norm = jnp.sqrt(jnp.sum(res**2))
 
-        # Compute Jacobian via auto-diff
+        # Compute Jacobian via auto-diff.
+        # For a 1D problem, the Jacobian is tridiagonal.
+        # We exploit this by using solve_tridiagonal from math_utils.
         jacobian = jax.jacobian(residual_fn)(x_k)
+        
+        # Extract diagonals
+        main_diag = jnp.diag(jacobian)
+        lower_diag = jnp.diag(jacobian, k=-1)
+        upper_diag = jnp.diag(jacobian, k=1)
+        
+        # Pad lower/upper to match solver expectations (length nr)
+        lower_diag = jnp.concatenate([jnp.zeros(1), lower_diag])
+        upper_diag = jnp.concatenate([upper_diag, jnp.zeros(1)])
 
-        # Solve J * dx = -R
-        dx = jnp.linalg.solve(
-            jacobian + 1e-12 * jnp.eye(x_k.shape[0]),
+        # Solve J * dx = -R in O(N)
+        from torax.math_utils import solve_tridiagonal
+        dx = solve_tridiagonal(
+            lower_diag,
+            main_diag + 1e-12, # Small regularization
+            upper_diag,
             -res,
         )
 
@@ -107,7 +121,7 @@ def newton_raphson_solve_block(
 
         alpha = jnp.array(1.0)
         if line_search:
-            # Simple backtracking: reduce alpha until ||R|| decreases
+            # Backtracking: reduce alpha until ||R|| decreases
             def ls_body(ls_carry):
                 alpha_ls, _ = ls_carry
                 trial_norm = line_search_step(alpha_ls)
@@ -120,6 +134,7 @@ def newton_raphson_solve_block(
 
             def ls_cond(ls_carry):
                 alpha_ls, trial_norm = ls_carry
+                # Continue if trial norm is not better AND we haven't shrunk too much
                 return (trial_norm >= res_norm) & (alpha_ls > 1e-4)
 
             alpha, _ = jax.lax.while_loop(
