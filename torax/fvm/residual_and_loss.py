@@ -134,11 +134,8 @@ def compute_residual(
     L_old = spatial_operator(x_old, coeffs_old)
     L_new = spatial_operator(x_new, coeffs_new)
 
-    transient_in = coeffs_new.transient_in if coeffs_new.transient_in is not None else jnp.ones_like(x_new)
-    transient_out = coeffs_old.transient_out if coeffs_old.transient_out is not None else jnp.ones_like(x_old)
-
     residual = (
-        transient_in * x_new - transient_out * x_old
+        coeffs_new.transient_in * x_new - coeffs_old.transient_out * x_old
         - dt * ((1.0 - theta) * L_old + theta * L_new)
     )
     return residual

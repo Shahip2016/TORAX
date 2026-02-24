@@ -83,18 +83,19 @@ def solve_linear_system(
                            - v_neg[1:] / (cell_volumes[:-1] + 1e-30))
 
     # Main diagonal
-    transient_in = coeffs.transient_in if coeffs.transient_in is not None else jnp.ones(nr)
-    transient_out = coeffs.transient_out if coeffs.transient_out is not None else jnp.ones(nr)
-
     # Main diagonal contributions from diffusion/convection at both faces
-    main_diff_left = jnp.concatenate([jnp.zeros(1), d_over_dr]) / (cell_volumes + 1e-30)
-    main_diff_right = jnp.concatenate([d_over_dr, jnp.zeros(1)]) / (cell_volumes + 1e-30)
+    main_diff_left = jnp.zeros(nr)
+    main_diff_left = main_diff_left.at[1:].set(d_over_dr / (cell_volumes[1:] + 1e-30))
+    main_diff_right = jnp.zeros(nr)
+    main_diff_right = main_diff_right.at[:-1].set(d_over_dr / (cell_volumes[:-1] + 1e-30))
 
-    main_conv_left = jnp.concatenate([jnp.zeros(1), -v_pos]) / (cell_volumes + 1e-30)
-    main_conv_right = jnp.concatenate([v_neg, jnp.zeros(1)]) / (cell_volumes + 1e-30)
+    main_conv_left = jnp.zeros(nr)
+    main_conv_left = main_conv_left.at[1:].set(-v_pos / (cell_volumes[1:] + 1e-30))
+    main_conv_right = jnp.zeros(nr)
+    main_conv_right = main_conv_right.at[:-1].set(v_neg / (cell_volumes[:-1] + 1e-30))
 
     main = (
-        transient_in
+        coeffs.transient_in
         + theta * dt * (main_diff_left + main_diff_right
                        - main_conv_left + main_conv_right)
         - theta * dt * coeffs.source_mat
@@ -102,7 +103,7 @@ def solve_linear_system(
 
     # RHS
     # Explicit part: transient_out * x_old + dt*(1-θ)*L(x_old) + dt*S_rhs
-    rhs = transient_out * x_old + dt * coeffs.source_rhs
+    rhs = coeffs.transient_out * x_old + dt * coeffs.source_rhs
 
     # Apply boundary conditions
     if left_bc is not None:
