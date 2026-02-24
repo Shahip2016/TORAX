@@ -51,8 +51,8 @@ class Block1DCoeffs:
     v_face: jax.Array
     source_mat: jax.Array
     source_rhs: jax.Array
-    transient_out: Optional[jax.Array] = None
-    transient_in: Optional[jax.Array] = None
+    transient_out: jax.Array
+    transient_in: jax.Array
 
     @classmethod
     def zeros(cls, nr: int) -> Block1DCoeffs:
@@ -73,16 +73,8 @@ class Block1DCoeffs:
             v_face=self.v_face + other.v_face,
             source_mat=self.source_mat + other.source_mat,
             source_rhs=self.source_rhs + other.source_rhs,
-            transient_out=(
-                self.transient_out + other.transient_out
-                if self.transient_out is not None and other.transient_out is not None
-                else self.transient_out or other.transient_out
-            ),
-            transient_in=(
-                self.transient_in + other.transient_in
-                if self.transient_in is not None and other.transient_in is not None
-                else self.transient_in or other.transient_in
-            ),
+            transient_out=self.transient_out + other.transient_out,
+            transient_in=self.transient_in + other.transient_in,
         )
 
     def scale(self, factor: float | jax.Array) -> Block1DCoeffs:
@@ -92,8 +84,8 @@ class Block1DCoeffs:
             v_face=self.v_face * factor,
             source_mat=self.source_mat * factor,
             source_rhs=self.source_rhs * factor,
-            transient_out=self.transient_out * factor if self.transient_out is not None else None,
-            transient_in=self.transient_in * factor if self.transient_in is not None else None,
+            transient_out=self.transient_out * factor,
+            transient_in=self.transient_in * factor,
         )
 
 
