@@ -65,18 +65,15 @@ class CellVariable:
         Uses the boundary constraints where available, otherwise
         extrapolates from cell centers.
         """
+        # Linear interpolation for interior faces
         interior = 0.5 * (self.value[:-1] + self.value[1:])
 
-        left_val = jnp.where(
-            self.left_face_constraint is not None,
-            self.left_face_constraint,
-            self.value[0],
-        )
-        right_val = jnp.where(
-            self.right_face_constraint is not None,
-            self.right_face_constraint,
-            self.value[-1],
-        )
+        # Handle boundaries with jnp.where instead of conditional concatenation if possible
+        # However, for 1D FVM, concatenating 1 element at the ends is usually fine if not in a tight nested loop.
+        # But let's try to be as efficient as possible.
+        
+        left_val = self.value[0] if self.left_face_constraint is None else self.left_face_constraint
+        right_val = self.value[-1] if self.right_face_constraint is None else self.right_face_constraint
 
         return jnp.concatenate([
             jnp.atleast_1d(left_val),
@@ -93,22 +90,13 @@ class CellVariable:
         Returns:
             Gradient at faces, shape (nr+1,).
         """
-        dr = jnp.diff(cell_centers)
-        interior_grad = jnp.diff(self.value) / (dr + 1e-30)
+        # dr is the distance between cell centers
+        dr_cells = jnp.diff(cell_centers)
+        interior_grad = jnp.diff(self.value) / (dr_cells + 1e-30)
 
-        # Left boundary gradient
-        left_grad = jnp.where(
-            self.left_face_grad_constraint is not None,
-            self.left_face_grad_constraint,
-            jnp.zeros(()),
-        )
-
-        # Right boundary gradient
-        right_grad = jnp.where(
-            self.right_face_grad_constraint is not None,
-            self.right_face_grad_constraint,
-            jnp.zeros(()),
-        )
+        # Boundary gradients
+        left_grad = 0.0 if self.left_face_grad_constraint is None else self.left_face_grad_constraint
+        right_grad = 0.0 if self.right_face_grad_constraint is None else self.right_face_grad_constraint
 
         return jnp.concatenate([
             jnp.atleast_1d(left_grad),

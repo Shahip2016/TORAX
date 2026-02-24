@@ -48,15 +48,10 @@ def compute_diffusion_flux(
     nr = u.shape[0]
     dr = jnp.diff(cell_centers)
 
-    # Interior face gradients
-    grad_interior = jnp.diff(u) / (dr + 1e-30)
-
-    # Boundary gradients (zero-flux default)
-    grad = jnp.concatenate([
-        jnp.zeros(1),
-        grad_interior,
-        jnp.zeros(1),
-    ])
+    # Pre-allocate gradient array to avoid multiple concatenations
+    grad = jnp.zeros(nr + 1, dtype=u.dtype)
+    # Interior gradients
+    grad = grad.at[1:-1].set(jnp.diff(u) / (dr + 1e-30))
 
     return -d_face * grad * face_areas
 
@@ -77,11 +72,20 @@ def compute_convection_flux(
         Convective flux at faces, shape (nr+1,).
     """
     nr = u.shape[0]
-    # Face values via upwind
-    u_left = jnp.concatenate([u[0:1], u])  # shape (nr+1,)
-    u_right = jnp.concatenate([u, u[-1:]])  # shape (nr+1,)
-    u_face = jnp.where(v_face >= 0, u_left, u_right)
-    return v_face * u_face * face_areas
+    # Efficient upwind without full concatenation
+    # Flux[i] = v[i] * u_upwind[i] * area[i]
+    
+    # u_upwind depends on sign of v
+    # Assuming v_face has shape (nr+1,)
+    # u index for v >= 0: [0, 0, 1, 2, ..., nr-1]
+    # u index for v < 0: [0, 1, 2, ..., nr-1, nr-1]
+    
+    indices_pos = jnp.clip(jnp.arange(nr + 1) - 1, 0, nr - 1)
+    indices_neg = jnp.clip(jnp.arange(nr + 1), 0, nr - 1)
+    
+    u_upwind = jnp.where(v_face >= 0, u[indices_pos], u[indices_neg])
+    
+    return v_face * u_upwind * face_areas
 
 
 def compute_residual(
