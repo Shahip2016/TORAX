@@ -74,36 +74,31 @@ def apply_sawtooth(
     # Volume weighted by the smooth mask
     vol_mix_smooth = jnp.sum(inside_mix_mask * vol)
 
-    def flatten_smooth(profile):
-        # Content weighted by the smooth mask
-        content = jnp.sum(inside_mix_mask * profile * vol)
-        avg = content / (vol_mix_smooth + 1e-30)
-        
-        # Mix with the original profile based on mixing_fraction
-        mixed = params.mixing_fraction * avg + (1 - params.mixing_fraction) * profile
-        
-        # Return smooth transition between mixed core and original outer profile
-        return inside_mix_mask * mixed + (1.0 - inside_mix_mask) * profile
+    # Stack all profiles for vectorized redistribution: shape (4, nr)
+    profiles = jnp.stack([Ti, Te, ne, psi])
 
-    Ti_new = jax.lax.select(crashed, flatten_smooth(Ti), Ti)
-    Te_new = jax.lax.select(crashed, flatten_smooth(Te), Te)
-    ne_new = jax.lax.select(crashed, flatten_smooth(ne), ne)
-    psi_new = jax.lax.select(crashed, flatten_smooth(psi), psi)
+    # Vectorized content weighted by the smooth mask: shape (4,)
+    contents = jnp.sum(inside_mix_mask * profiles * vol, axis=-1)
+    avgs = contents / (vol_mix_smooth + 1e-30)
+    
+    # Mix with original profiles: shape (4, nr)
+    # avgs[:, None] broadcasts (4,) to (4, nr)
+    mixed = params.mixing_fraction * avgs[:, None] + (1 - params.mixing_fraction) * profiles
+    
+    # Smooth transition: shape (4, nr)
+    redistributed = inside_mix_mask * mixed + (1.0 - inside_mix_mask) * profiles
 
-    return SawtoothResult(
-        crashed=crashed,
-        temp_ion=Ti_new,
-        temp_el=Te_new,
-        ne=ne_new,
-        psi=psi_new,
-    )
+    # Select between crashed and original based on trigger
+    # jax.lax.select doesn't support (4, nr) automatically with boolean scalar,
+    # but we can broadcast 'crashed' to (4, nr)
+    final_profiles = jax.lax.select(crashed, redistributed, profiles)
 
     return SawtoothResult(
         crashed=crashed,
-        temp_ion=Ti_new,
-        temp_el=Te_new,
-        ne=ne_new,
-        psi=psi_new,
+        temp_ion=final_profiles[0],
+        temp_el=final_profiles[1],
+        ne=final_profiles[2],
+        psi=final_profiles[3],
     )
 
 
