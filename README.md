@@ -34,12 +34,13 @@
 ### Physics Models
 
 - **Transport**: QLKNN (QuaLiKiz neural network surrogate), Bohm-GyroBohm semi-empirical model, constant coefficients
-- **Sources**: Ohmic heating, fusion power (DT alpha heating), Bremsstrahlung radiation, ion-electron heat exchange, impurity line radiation
+- **Sources**: Ohmic heating, fusion power (DT alpha heating), Bremsstrahlung, **Cyclotron**, and **Impurity** radiation, ion-electron heat exchange, impurity line radiation
 - **Current**: Bootstrap current (Sauter model), generic external current drive
 - **Neoclassical**: Sauter model for neoclassical conductivity and bootstrap current
 - **MHD**: Sawtooth crash model with trigger condition and Kadomtsev-like redistribution
 - **Pedestal**: Set-value pedestal model for H-mode simulations
 - **Geometry**: Circular cross-section, CHEASE/EQDSK standard geometry
+- **Analysis**: Global metrics (confinement time, radiation fraction), profile plotting, and simulation progress tracking
 
 ### Numerical Methods
 
