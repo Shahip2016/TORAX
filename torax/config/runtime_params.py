@@ -38,6 +38,7 @@ class NumericsParams:
         maxiter: Maximum nonlinear solver iterations.
         tol: Nonlinear solver convergence tolerance.
         pereverzev_diffusion: Pereverzev-Corrigan diffusion coefficient.
+        show_progress: Whether to show a progress bar during simulation.
     """
     t_initial: float = 0.0
     t_final: float = 1.0
@@ -50,6 +51,7 @@ class NumericsParams:
     maxiter: int = 30
     tol: float = 1e-6
     pereverzev_diffusion: float = 0.0
+    show_progress: bool = False
 
 
 @chex.dataclass

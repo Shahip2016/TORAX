@@ -35,6 +35,8 @@ from torax.sources.source import SourceModels
 from torax.sources.ohmic_heat import OhmicHeatSource
 from torax.sources.fusion_heat import FusionHeatSource
 from torax.sources.bremsstrahlung import BremsstrahlungSource
+from torax.sources.cyclotron_radiation import CyclotronRadiationSource
+from torax.sources.impurity_radiation import ImpurityRadiationSource
 from torax.sources.ion_electron_heat_exchange import IonElectronHeatExchangeSource
 from torax.sources.bootstrap_current import BootstrapCurrentSource
 from torax.pedestal.pedestal_model import PedestalModel, SetValuePedestal
@@ -160,6 +162,10 @@ def compute_sources(
         )
     if "bremsstrahlung" in result_dict:
         sources = sources.replace(Pbrem=result_dict["bremsstrahlung"])
+    if "cyclotron" in result_dict:
+        sources = sources.replace(Pcyc=result_dict["cyclotron"])
+    if "impurity" in result_dict:
+        sources = sources.replace(Pimp=result_dict["impurity"])
     if "ion_electron_exchange" in result_dict:
         sources = sources.replace(qei=result_dict["ion_electron_exchange"])
     if "bootstrap_current" in result_dict:
@@ -214,6 +220,8 @@ def compute_post_processed(
     P_alpha = float(jnp.sum(core_sources.Pfus_i * cell_vol + core_sources.Pfus_e * cell_vol))
     P_ohmic = float(jnp.sum(core_sources.Pohm * cell_vol))
     P_brem = float(jnp.sum(core_sources.Pbrem * cell_vol))
+    P_cyc = float(jnp.sum(core_sources.Pcyc * cell_vol))
+    P_imp = float(jnp.sum(core_sources.Pimp * cell_vol))
     P_fusion = P_alpha * 5.0 / 3.5  # Total fusion including neutron power
 
     # Thermal stored energy: W = 3/2 * integral(p dV)
@@ -242,6 +250,8 @@ def compute_post_processed(
         P_alpha_total=P_alpha,
         P_ohmic_total=P_ohmic,
         P_brem_total=P_brem,
+        P_cyc_total=P_cyc,
+        P_imp_total=P_imp,
         P_fusion_total=P_fusion,
         li=li,
         beta_pol=beta_pol,
@@ -279,6 +289,7 @@ def build_components_from_config(
             fixed_dt=config.runtime_params.numerics.fixed_dt,
             nr=nr,
             theta_implicit=config.runtime_params.numerics.theta_implicit,
+            show_progress=config.runtime_params.numerics.show_progress,
         ),
         profile_conditions=ProfileConditions(
             Ti_bound_right=config.runtime_params.profile_conditions.Ti_bound_right,
@@ -322,6 +333,15 @@ def build_components_from_config(
         source_models.add_source(FusionHeatSource())
     if sc.bremsstrahlung:
         source_models.add_source(BremsstrahlungSource())
+    if sc.cyclotron:
+        source_models.add_source(CyclotronRadiationSource())
+    if sc.impurity:
+        source_models.add_source(
+            ImpurityRadiationSource(
+                impurity_fraction=sc.impurity_fraction,
+                Z_imp=sc.Z_imp,
+            )
+        )
     if sc.ion_electron_exchange:
         source_models.add_source(IonElectronHeatExchangeSource())
     if sc.bootstrap_current:
@@ -402,8 +422,13 @@ def run_simulation(
     step = 0
     history: List[ToraxSimState] = []
 
+    from torax.orchestration.progress import get_progress_bar
+    pbar = get_progress_bar(total=t_final, enabled=params.numerics.show_progress)
+
     while t < t_final - 1e-12:
         dt_actual = min(dt, t_final - t)
+        
+        pbar.update(t)
 
         # Compute transport coefficients
         transport_coeffs = transport_model.compute_transport(core_profiles, geometry)
@@ -468,5 +493,8 @@ def run_simulation(
             step_number=step,
         )
         history.append(state)
+    
+    pbar.update(t)
+    pbar.close()
 
     return history

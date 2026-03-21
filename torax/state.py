@@ -90,6 +90,8 @@ class CoreSources:
         j_bootstrap: Bootstrap current density [A/m²], shape (nr,).
         j_external: External current density [A/m²], shape (nr,).
         sigma: Neoclassical conductivity [1/(Ohm·m)], shape (nr,).
+        Pcyc: Cyclotron radiation loss [W/m³], shape (nr,).
+        Pimp: Impurity radiation loss [W/m³], shape (nr,).
     """
     qei: jax.Array
     Pohm: jax.Array
@@ -103,6 +105,13 @@ class CoreSources:
     j_bootstrap: jax.Array
     j_external: jax.Array
     sigma: jax.Array
+    Pcyc: jax.Array
+    Pimp: jax.Array
+
+            sigma: jax.Array
+            Pcyc: jax.Array
+            Pimp: jax.Array
+        )
 
     @classmethod
     def zeros(cls, nr: int) -> CoreSources:
@@ -120,6 +129,8 @@ class CoreSources:
             j_bootstrap=jnp.zeros(nr),
             j_external=jnp.zeros(nr),
             sigma=jnp.ones(nr) * 1e6,  # Default finite conductivity
+            Pcyc=jnp.zeros(nr),
+            Pimp=jnp.zeros(nr),
         )
 
 
@@ -138,6 +149,8 @@ class PostProcessedOutputs:
         P_alpha_total: Total alpha heating power [W].
         P_ohmic_total: Total Ohmic heating power [W].
         P_brem_total: Total Bremsstrahlung loss [W].
+        P_cyc_total: Total cyclotron radiation loss [W].
+        P_imp_total: Total impurity radiation loss [W].
         P_fusion_total: Total fusion power [W].
         li: Internal inductance.
         beta_pol: Poloidal beta.
@@ -150,6 +163,8 @@ class PostProcessedOutputs:
     P_alpha_total: float
     P_ohmic_total: float
     P_brem_total: float
+    P_cyc_total: float
+    P_imp_total: float
     P_fusion_total: float
     li: float
     beta_pol: float

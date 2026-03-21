@@ -32,6 +32,7 @@ class NumericsConfig(BaseModel):
     maxiter: int = 30
     tol: float = 1e-6
     pereverzev_diffusion: float = 0.0
+    show_progress: bool = False
 
 
 class ProfileConditionsConfig(BaseModel):
@@ -92,6 +93,10 @@ class SourcesConfig(BaseModel):
     ion_electron_exchange: bool = True
     bootstrap_current: bool = True
     generic_current: bool = False
+    cyclotron: bool = False
+    impurity: bool = False
+    impurity_fraction: float = 0.01
+    Z_imp: float = 6.0
     # External heating
     Pext_i: float = 0.0
     Pext_e: float = 0.0
