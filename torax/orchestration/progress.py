@@ -46,12 +46,15 @@ class ProgressBar:
         bar = "=" * filled_len + "-" * (bar_len - filled_len)
         
         elapsed = now - self.start_time
-        fps = current / elapsed if elapsed > 0 else 0
+        fps = current / (elapsed + 1e-9)
+        remaining = (self.total - current) / (fps + 1e-9) if fps > 0 else 0
         
+        eta_str = f"ETA: {remaining:5.1f}s" if remaining > 0 else "0.0s    "
+
         sys.stdout.write(
             f"\r{self.desc}: [{bar}] {pct*100:5.1f}% | "
             f"{current:6.3f}/{self.total:6.3f} {self.unit} | "
-            f"{fps:6.3f} {self.unit}/s    "
+            f"{fps:6.3f} {self.unit}/s | {eta_str} "
         )
         sys.stdout.flush()
 
