@@ -172,6 +172,10 @@ def compute_sources(
         sources = sources.replace(j_bootstrap=result_dict["bootstrap_current"])
     if "generic_current" in result_dict:
         sources = sources.replace(j_external=result_dict["generic_current"])
+    if "constant_source" in result_dict:
+        sources = sources.replace(Pext_e=sources.Pext_e + result_dict["constant_source"])
+    if "gaussian_source" in result_dict:
+        sources = sources.replace(Pext_e=sources.Pext_e + result_dict["gaussian_source"])
 
     return sources
 
@@ -346,6 +350,22 @@ def build_components_from_config(
         source_models.add_source(IonElectronHeatExchangeSource())
     if sc.bootstrap_current:
         source_models.add_source(BootstrapCurrentSource())
+    if sc.constant:
+        source_models.add_source(
+            torax.sources.constant_source.ConstantSource(
+                value=sc.constant_value,
+                name="constant_source",
+            )
+        )
+    if sc.gaussian:
+        source_models.add_source(
+            torax.sources.gaussian_source.GaussianSource(
+                amplitude=sc.gaussian_amplitude,
+                center=sc.gaussian_center,
+                sigma=sc.gaussian_sigma,
+                name="gaussian_source",
+            )
+        )
 
     # Build solver
     solver_cfg = config.solver

@@ -97,6 +97,12 @@ class SourcesConfig(BaseModel):
     impurity: bool = False
     impurity_fraction: float = 0.01
     Z_imp: float = 6.0
+    constant: bool = False
+    constant_value: float = 1.0e6
+    gaussian: bool = False
+    gaussian_amplitude: float = 5.0e6
+    gaussian_center: float = 0.5
+    gaussian_sigma: float = 0.1
     # External heating
     Pext_i: float = 0.0
     Pext_e: float = 0.0
